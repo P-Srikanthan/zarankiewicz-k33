@@ -1,4 +1,4 @@
-# Zarankiewicz Numbers $z(m, n; 3, 3)$ — Exact Value, Improved Bounds, CUDA GPU Solver & Lean 4.19.0 Proofs
+# Zarankiewicz Numbers $z(m, n; 3, 3)$ - Exact Value, Improved Bounds, CUDA GPU Solver & Lean 4.19.0 Proofs
 
 Companion repository for **"The Zarankiewicz number $z(17, 19; 3, 3)$ and improved bounds on nearby cases"**  
 by Shreyas Narayanan, Prahalad Srikanthan, and Abhishek Sekar.
@@ -15,16 +15,16 @@ by Shreyas Narayanan, Prahalad Srikanthan, and Abhishek Sekar.
 | $(16, 19)$ | **$z(16, 19; 3, 3) \ge 142$** | **$+6$** over Saurabh (2026) ($136$) | `witnesses/z_16_19_3_3_e142.txt` | `w_16_19_valid` |
 | $(19, 21)$ | **$177 \le z(19, 21; 3, 3) \le 179$** | **$+1$** over Davies row-deletion LB ($176$) | `witnesses/z_19_21_3_3.txt` | `w_19_21_e177_valid` |
 | $(16, 20), (17, 20)$ | $\ge 147$, $\ge 155$ | Verified GPU witnesses | `witnesses/z_16_20_3_3.txt`, `z_17_20_3_3.txt` | `w_16_20_valid`, `w_17_20_valid` |
-| $(18, 20), (20, 22), (21, 23)$ | $162 \le z \le 164$, $192 \le z \le 193$, $207 \le z \le 210$ | Off-by-two diagonal bounds | `witnesses/z_18_20_3_3.txt`, `z_20_22_3_3.txt`, `z_21_23_3_3.txt` | — |
+| $(18, 20), (20, 22), (21, 23)$ | $162 \le z \le 164$, $192 \le z \le 193$, $207 \le z \le 210$ | Off-by-two diagonal bounds | `witnesses/z_18_20_3_3.txt`, `z_20_22_3_3.txt`, `z_21_23_3_3.txt` | - |
 
 ## Repository Structure
 
-- `main_arxiv.tex` — arXiv-ready LaTeX manuscript
-- `lean_verify/ZarankiewiczWitnesses.lean` — Lean 4.19.0 formal proofs for all featured witnesses and column-deletion arithmetic
-- `solver_gpu.cu` — CUDA C++ parallel-tempering bitmask solver (16,384 concurrent GPU replicas)
-- `verify_zarankiewicz.py` — Independent two-path verifier (row bitmasks + column support sets + SHA-256)
-- `zarankiewicz_colab_gpu.ipynb` — Google Colab GPU notebook
-- `witnesses/` — Verified $0/1$ witness matrices
+- `main_arxiv.tex` - arXiv-ready LaTeX manuscript
+- `lean_verify/ZarankiewiczWitnesses.lean` - Lean 4.19.0 formal proofs for all featured witnesses and column-deletion arithmetic
+- `solver_gpu.cu` - CUDA C++ parallel-tempering bitmask solver (16,384 concurrent GPU replicas)
+- `verify_zarankiewicz.py` - Independent two-path verifier (row bitmasks + column support sets + SHA-256)
+- `zarankiewicz_colab_gpu.ipynb` - Google Colab GPU notebook
+- `witnesses/` - Verified $0/1$ witness matrices
 
 ## Quick Verification
 
