@@ -34,16 +34,20 @@
 \endgroup
 
 \begin{abstract}
-We give a \(17\times19\) binary matrix with 150 ones and no all-ones
-\(3\times3\) submatrix. Averaging over column deletions and using
-Davies's exact value \(z(17,18;3,3)=143\) gives the matching upper
-bound, so \(z(17,19;3,3)=150\). The matrix gives two inequivalent
-extremal \(17\times18\) matrices by column deletion and an extremal
-\(18\times19\) matrix by row extension. We compare an extremal
-\(16\times18\) matrix with Davies's witness and identify the
-displayed \(19\times21\) extremal matrix as a submatrix of his
-\(22\times23\) construction. We verify the displayed matrices
-by exhaustive enumeration and in Lean~4.
+The Zarankiewicz problem asks how many ones a binary matrix can
+contain while avoiding an all-ones submatrix of a specified size.
+We prove that a \(17\times19\) matrix with no all-ones
+\(3\times3\) submatrix can contain at most 150 ones, and we give an
+explicit matrix attaining this maximum. The upper bound follows by
+averaging over single-column deletions and using Davies's exact
+\(17\times18\) maximum of 143. Two single-column deletions from our
+matrix yield inequivalent extremal \(17\times18\) matrices, and
+appending a row with six ones yields an extremal \(18\times19\)
+matrix. We tabulate bounds for nearby sizes, compare an extremal
+\(16\times18\) matrix with Davies's example, and show how to obtain
+the displayed \(19\times21\) extremal matrix from his
+\(22\times23\) construction. We verify the displayed matrices by
+exhaustive enumeration and in Lean~4.
 \end{abstract}
 
 \section{Introduction}
