@@ -1,297 +1,544 @@
-\documentclass[11pt]{article}
-
-\usepackage[margin=1in]{geometry}
+\documentclass[11pt,letterpaper]{article}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage[margin=1.05in]{geometry}
 \usepackage{amsmath,amssymb,amsthm}
 \usepackage{booktabs}
-\usepackage{hyperref}
-\usepackage{listings}
-\usepackage{microtype}
+\usepackage[hidelinks]{hyperref}
 
 \newtheorem{theorem}{Theorem}
-\newtheorem{corollary}[theorem]{Corollary}
+\newtheorem{lemma}[theorem]{Lemma}
 \newtheorem{proposition}[theorem]{Proposition}
+\newcommand{\gridrow}[3]{#1 & \texttt{#2} & #3 \\}
+\setlength{\emergencystretch}{2em}
 
-\lstset{
-  basicstyle=\ttfamily\small,
-  breaklines=true,
-  columns=fullflexible
+\hypersetup{
+  pdftitle={The Zarankiewicz number z(17,19;3,3) and nearby extremal matrices},
+  pdfauthor={Shreyas Narayanan, Prahalad Srikanthan, Abhishek Sekar}
 }
-
-\title{The Zarankiewicz number $z(17, 19; 3, 3)$ and improved bounds on nearby cases}
-\author{Shreyas Narayanan\thanks{The authors share first authorship.} \and Prahalad Srikanthan\footnotemark[1] \and Abhishek Sekar\footnotemark[1]}
+\title{The Zarankiewicz number \(z(17,19;3,3)\)\protect\\
+  and nearby extremal matrices}
+\author{Shreyas Narayanan\textsuperscript{*}
+  \and Prahalad Srikanthan\textsuperscript{*}
+  \and Abhishek Sekar\textsuperscript{*}}
 \date{December 23, 2026}
 
 \begin{document}
 \maketitle
+\begingroup
+\makeatletter
+\let\footnotesize\small
+\renewcommand{\@makefnmark}{\hbox{\raisebox{.25ex}{*}}}
+\footnotetext[1]{The authors share first authorship.}
+\makeatother
+\endgroup
 
 \begin{abstract}
-We determine the exact Zarankiewicz number $z(17, 19; 3, 3) = 150$ by exhibiting an explicit $17 \times 19$ binary matrix with $150$ ones containing no all-ones $3 \times 3$ submatrix, matching the column-deletion upper bound deduced from Davies's exact value $z(17, 18; 3, 3) = 143$. Appending a specified row yields a new extremal $18 \times 19$ matrix with a row of weight six, and deleting weight-seven columns yields at least three pairwise inequivalent extremal $17 \times 18$ matrices.
-
-Using a CUDA parallel-tempering solver running $16{,}384$ concurrent bitmask replicas on GPU, we further investigate nearby rectangular cases and the off-by-two diagonal $z(n-2, n; 3, 3)$ for $18 \le n \le 23$. This yields explicit witnesses improving all five lower bounds recently reported by Saurabh~\cite{Saurabh2026} as well as the row-deletion bound for $(19, 21)$: $z(13, 19; 3, 3) \ge 120$ ($+2$), $z(14, 19; 3, 3) \ge 128$ ($+2$), $z(14, 20; 3, 3) \ge 131$ ($+5$), $z(16, 18; 3, 3) \ge 137$ ($+1$), $z(16, 19; 3, 3) \ge 142$ ($+6$), and $z(19, 21; 3, 3) \ge 177$ ($+1$). Every witness matrix and the column-deletion arithmetic are independently verified by two enumeration paths in Python and formally checked in Lean~4.19.0.
+We give a \(17\times19\) binary matrix with 150 ones and no all-ones
+\(3\times3\) submatrix. Averaging over column deletions and using
+Davies's exact value \(z(17,18;3,3)=143\) gives the matching upper
+bound, so \(z(17,19;3,3)=150\). The matrix gives two inequivalent
+extremal \(17\times18\) matrices by column deletion and an extremal
+\(18\times19\) matrix by row extension. We compare an extremal
+\(16\times18\) matrix with Davies's witness and identify the
+displayed \(19\times21\) extremal matrix as a submatrix of his
+\(22\times23\) construction. We verify the displayed matrices
+by exhaustive enumeration and in Lean~4.
 \end{abstract}
 
-\section{The exact value $z(17, 19; 3, 3) = 150$}
+\section{Introduction}
 
-Let $z(m, n; s, t)$ denote the maximum number of ones in an $m \times n$ binary matrix containing no all-ones submatrix on $s$ distinct rows and $t$ distinct columns (not necessarily consecutive). Equivalently, $z(m, n; s, t)$ is the maximum number of edges in a $K_{s,t}$-free bipartite graph with parts of sizes $m$ and $n$. Collins et al.~\cite{Collins2016} established upper bounds for several small parameters, Tan~\cite{Tan2022} used SAT solving to extend exact tables, and Saurabh~\cite{Saurabh2026} reported five improved lower bounds for nearby $3 \times 3$ cases.
+The Zarankiewicz number \(z(m,n;s,t)\) is the maximum number of ones
+in an \(m\times n\) binary matrix containing no all-ones submatrix on
+\(s\) distinct rows and \(t\) distinct columns. The row and column
+indices may be arbitrary. In bipartite graph terms, this is the
+maximum number of edges in a graph with parts of sizes \(m\) and
+\(n\) that contains no \(K_{s,t}\) with the specified orientation.
+Throughout we take \(s=t=3\), write \(z(m,n)=z(m,n;3,3)\), and
+call a matrix \emph{admissible} if it avoids the forbidden
+submatrix. Its \emph{weight} is its number of ones.
 
-Davies~\cite[Theorem~1]{Davies2026} determined a sequence of exact square and near-square values $z(n, n; 3, 3)$ and $z(n-1, n; 3, 3)$ for $17 \le n \le 23$, including $z(17, 18; 3, 3) = 143$. The associated proof archive~\cite{DaviesArchive2026} records the deduction $z(17, 19; 3, 3) \le 150$. We supply a construction meeting that upper bound.
+Collins et al.~\cite{collins} obtained upper bounds for small
+parameters, and Tan~\cite{tan} extended exact tables using SAT
+solving. Davies~\cite{davies-preprint} determined a sequence of square
+and near-square values through order~23. The corresponding proof
+archive records \(z(17,19)\le150\) as a consequence of
+\(z(17,18)=143\)~\cite{davies-archive}. Our main construction attains
+this bound.
 
+\section{The exact value}
+
+\begin{lemma}[Deletion bounds]\label{lem:deletion}
+For \(m,n\ge2\),
+\[
+  z(m,n)\le\left\lfloor\frac{n}{n-1}z(m,n-1)\right\rfloor,
+  \qquad
+  z(m-1,n)\ge\left\lceil\frac{m-1}{m}z(m,n)\right\rceil.
+\]
+\end{lemma}
+
+\begin{proof}
+Fix an extremal \(m\times n\) matrix of weight \(e=z(m,n)\).
+Deleting column \(j\) of weight \(d_j\) leaves an admissible matrix
+of weight \(e-d_j\le z(m,n-1)\). Summing over the columns gives
+\((n-1)e\le n z(m,n-1)\). To prove the lower bound, delete a row of
+minimum weight. Its weight is at most \(\lfloor e/m\rfloor\), so
+at least \(e-\lfloor e/m\rfloor=\lceil(m-1)e/m\rceil\) ones remain.
+\end{proof}
+
+\begin{samepage}
 \begin{theorem}\label{thm:main}
-$z(17, 19; 3, 3) = 150$.
+\(z(17,19;3,3)=150\).
 \end{theorem}
 
 \begin{proof}
-Let $e$ be the number of ones in an admissible $17 \times 19$ matrix, and write $d_j$ for the weight of column $j$. Deleting column $j$ preserves admissibility, so Davies's $17 \times 18$ theorem gives $e - d_j \le 143$. Each one survives $18$ of the $19$ deletions, hence
+By Davies~\cite[Theorem~1]{davies-preprint}, \(z(17,18)=143\).
+Lemma~\ref{lem:deletion} gives
 \[
-18e = \sum_{j=1}^{19} (e - d_j) \le 19 \cdot 143, \qquad e \le \left\lfloor \frac{19 \cdot 143}{18} \right\rfloor = 150.
+  z(17,19)\le\left\lfloor\frac{19\cdot143}{18}\right\rfloor=150.
 \]
-Table~\ref{tab:witness1719} exhibits a $17 \times 19$ matrix with $150$ ones; Section~\ref{sec:verify} verifies its admissibility.
+Let \(A\) be the matrix in Table~\ref{tab:witness1719}. Its row
+weights sum to 150, and the exhaustive check in
+Section~\ref{sec:verification} establishes that it is admissible.
+Thus \(z(17,19)\ge150\).
+\end{proof}
+\end{samepage}
+
+\section{Constructions at neighboring sizes}
+
+Two matrices are called equivalent if one can be obtained from the
+other by independently permuting its rows and columns. Such
+permutations preserve the row-weight multiset and the column-weight
+multiset. In the comparisons below, \(d^r\) in a multiset denotes
+\(r\) occurrences of the weight \(d\).
+
+\begin{proposition}\label{prop:adjacent}
+There are at least three pairwise inequivalent extremal
+\(17\times18\) matrices. There is an extremal \(18\times19\)
+matrix with a row of weight six.
+\end{proposition}
+
+\begin{proof}
+The columns of \(A\) of weight seven are numbered
+\(1,3,10,12,13,18\). Deleting any one leaves 143 ones, so each
+resulting matrix is extremal. The deletions of columns 1 and 3 give
+row-weight multisets \(\{7,8^8,9^8\}\) and
+\(\{7^2,8^7,9^7,10\}\), respectively. Both matrices have minimum
+column weight seven. Davies's \(17\times18\) witness has a
+column of weight five~\cite{davies-archive}, giving a third
+equivalence class.
+
+Append the row \(\texttt{1110000011001000000}\) to \(A\).
+Each of the \(\binom{17}{2}=136\) pairs of original rows shares
+at most two one-columns with this row, so the extension is
+admissible. Its weight is \(150+6=156=z(18,19)\) by
+Davies~\cite[Theorem~1]{davies-preprint}. Its minimum row weight
+is six, whereas the two \(18\times19\) matrices in Davies's
+archive both have minimum row weight eight~\cite{davies-archive}.
 \end{proof}
 
-\section{The $17 \times 19$ witness and its verification}\label{sec:verify}
+\begin{proposition}\label{prop:other}
+The matrices in Tables~\ref{tab:witness1618} and~\ref{tab:witness1921}
+are extremal. Each is inequivalent to the corresponding standalone
+witness in Davies's archive~\cite{davies-archive}.
+\end{proposition}
 
-Write $A$ for the matrix in Table~\ref{tab:witness1719}. For row $i$, let $R_i = \{j : A_{ij} = 1\}$, and for column $j$, let $C_j = \{i : A_{ij} = 1\}$. Admissibility is equivalent to $|R_i \cap R_j \cap R_k| \le 2$ for every row triple $i < j < k$, and equivalently to $|C_i \cap C_j \cap C_k| \le 2$ for every column triple $i < j < k$.
+\begin{proof}
+Section~\ref{sec:verification} checks that the matrices are
+admissible and have weights 137 and 177, respectively. Wei proved
+\(z(16,18)=137\), and Davies gave a second proof
+\cite{wei,davies-archive}. Davies determined
+\(z(19,21)=177\)~\cite[Section~3]{davies-preprint}.
+The \(16\times18\) matrix has row-weight multiset
+\(\{6,8^4,9^{11}\}\), whereas Davies's standalone witness has
+\(\{5,8^3,9^{12}\}\). The \(19\times21\) matrix has column-weight
+multiset \(\{7^3,8^9,9^6,10^3\}\), compared with
+\(\{8^{12},9^9\}\) for Davies's standalone witness.
+\end{proof}
 
-\begin{table}[h]
+We also maximized the weight of a \(16\times18\) submatrix of
+each eligible \nolinkurl{witness-*.txt} file in the pinned archive,
+allowing transposition. Excluding the standalone \(16\times18\)
+witness, the largest weight is 136.
+
+The \(19\times21\) matrix in Table~\ref{tab:witness1921} can be
+obtained from Davies's \(22\times23\) matrix of weight
+216~\cite{davies-archive}. With indices starting at one, take
+the rows and columns in the following orders.
+\begin{align*}
+  I &= (7,1,12,18,22,19,17,11,3,6,20,8,5,10,14,2,9,16,4), \\
+  J &= (12,1,8,11,10,20,4,22,6,23,17,15,16,19,5,13,9,3,2,21,18).
+\end{align*}
+Selecting these entries reproduces the displayed matrix entry for
+entry.
+
+\subsection*{Comparison for the \(17\times19\) matrix}
+Davies's published \(17\times18\) matrix has 441 triples of rows
+sharing two one-columns. A column can be appended exactly when its
+support contains none of these triples. Among the \(2^{17}\)
+candidate supports, the largest allowed weight is five, attained
+twice. Thus the heaviest single-column extension has weight 148.
+Likewise, a row deletion from either published \(18\times19\)
+matrix gives at most \(156-8=148\) ones.
+
+We also examined the 13 eligible displayed witness files and
+explicit parent matrices in the pinned archive, allowing
+transposition. For each choice of 17 rows, we kept the 19 columns
+with the largest weights on those rows. Maximizing over row choices
+gives the largest possible weight of a \(17\times19\) submatrix of
+each input. These tests gave a maximum of 148 across the archive
+inputs and 144 for the separate \(24\times24\) circulant in
+Davies's preprint~\cite{davies-preprint,davies-archive}.
+
+\section{Bounds for nearby rectangles}
+
+Table~\ref{tab:benchmarks} compares the weights of the
+checked matrices with the five lower bounds in
+Saurabh~\cite{saurabh}. All five weights also appear as lower bounds
+in the Ideosphere report~\cite{ideosphere}. The \(16\times19\)
+matrix of weight 142 can be obtained directly by deleting row 2
+of \(A\), which has weight eight. The same holds for rows 14, 15,
+and 17.
+
+\begin{table}[htbp]
 \centering
-\begin{tabular}{r c r}
+\begin{tabular}{@{}crrrc@{}}
 \toprule
-Row & Entries in column order & Ones \\
+Size & Saurabh's bound & Witness weight & Difference & Bounds on \(z(m,n)\) \\
 \midrule
- 1 & \texttt{0001010001001101111} & 9 \\
- 2 & \texttt{0010110111100001000} & 8 \\
- 3 & \texttt{1100101101000101100} & 9 \\
- 4 & \texttt{0101100011100110010} & 9 \\
- 5 & \texttt{1100011010100000111} & 9 \\
- 6 & \texttt{0111011010010101000} & 9 \\
- 7 & \texttt{0110010100101110100} & 9 \\
- 8 & \texttt{1011100000110100101} & 9 \\
- 9 & \texttt{1111000100000011011} & 9 \\
-10 & \texttt{0101001101111000001} & 9 \\
-11 & \texttt{0010101110001100011} & 9 \\
-12 & \texttt{1000010111010110001} & 9 \\
-13 & \texttt{1000111000111011010} & 10 \\
-14 & \texttt{1001000110011000110} & 8 \\
-15 & \texttt{0011111001000010100} & 8 \\
-16 & \texttt{0100100010011011101} & 9 \\
-17 & \texttt{0001001110100011100} & 8 \\
+\(13\times19\) & 118 & 120 & \(+2\) & 120 \\
+\(14\times19\) & 126 & 128 & \(+2\) & \([128,129]\) \\
+\(14\times20\) & 126 & 131 & \(+5\) & \([131,135]\) \\
+\(16\times18\) & 136 & 137 & \(+1\) & 137 \\
+\(16\times19\) & 136 & 142 & \(+6\) & \([142,143]\) \\
+\bottomrule
+\end{tabular}
+\caption{Witness weights relative to Saurabh's bounds.
+The last column incorporates the published results and deletion
+bounds described in the text. A single number denotes an exact value.}
+\label{tab:benchmarks}
+\end{table}
+
+Fedorenko proved \(z(13,19)=120\)~\cite{fedorenko}. Using
+Lemma~\ref{lem:deletion} on the transposed matrices gives
+\(z(14,19)\le\lfloor 14\cdot120/13\rfloor=129\). A further
+application to the columns gives
+\(z(14,20)\le\lfloor20\cdot129/19\rfloor=135\). For the two
+16-row rectangles, we use Wei's \(z(16,18)=137\) and
+\(z(16,19)\le143\)~\cite{wei}. Iordanis~\cite{iordanis} reports
+\(z(14,19)=128\) and records a soundness issue with the certificate
+checker used for that upper bound. Table~\ref{tab:benchmarks} uses
+the deletion upper bound of 129.
+
+For \(18\le n\le23\), the two bounds in
+Lemma~\ref{lem:deletion} give
+\begin{equation}\label{eq:near-square}
+  \left\lceil\frac{n-2}{n-1}z(n-1,n)\right\rceil
+  \le z(n-2,n)
+  \le \left\lfloor\frac{n}{n-1}z(n-2,n-1)\right\rfloor.
+\end{equation}
+Table~\ref{tab:diagonal} evaluates these bounds using
+Davies's near-square values~\cite[Theorem~1]{davies-preprint}.
+In particular, the \(19\times21\) matrix has one more one than
+the row-deletion bound of 176. Its optimality follows from the
+published upper bound of 177. For \(18\times20\) and
+\(21\times23\), we use the sharper upper bounds in Davies's
+archive~\cite{davies-archive}.
+
+\begin{table}[htbp]
+\centering
+\begin{tabular}{@{}crrc@{}}
+\toprule
+Size & Row-deletion lower bound & Column-deletion upper bound
+     & Bounds on \(z(m,n)\) \\
+\midrule
+\(16\times18\) & 135 & 139 & 137 \\
+\(17\times19\) & 148 & 150 & 150 \\
+\(18\times20\) & 162 & 164 & \([162,163]\) \\
+\(19\times21\) & 176 & 179 & 177 \\
+\(20\times22\) & 192 & 193 & \([192,193]\) \\
+\(21\times23\) & 207 & 210 & \([207,208]\) \\
+\bottomrule
+\end{tabular}
+\caption{Deletion bounds and the resulting bounds using the
+explicit matrices and cited upper bounds for \(z(n-2,n)\).}
+\label{tab:diagonal}
+\end{table}
+
+\begin{samepage}
+\section{Search and verification}\label{sec:verification}
+
+For a binary matrix \(B\), let \(R_i\) be the support of row \(i\)
+and let \(C_j\) be the support of column \(j\). Three rows form a
+forbidden submatrix with some three columns if and only if
+their supports have at least three common elements. Thus the
+number of forbidden submatrices is
+\[
+  V(B)=\sum_{1\le i<j<k\le m}
+      \binom{|R_i\cap R_j\cap R_k|}{3}.
+\]
+The same count can be obtained from triples of column supports.
+\end{samepage}
+
+\subsection{Search}
+The CPU solver uses simulated annealing with bit masks. At fixed
+weight, a move removes an occupied entry and adds an unoccupied
+one, with preference given to removing entries involved in
+forbidden submatrices. A single-entry flip changes only row
+triples containing that row. Greedy additions and restarts
+explore additional weights. The \(17\times19\) run used two
+threads, seed~\texttt{70447}, and three saved \(16\times19\)
+matrices extended by a zero row as initial configurations.
+The best recorded weights were 146, 147, 148, and 150.
+
+A separate CUDA experiment represented each row by a 32-bit
+mask and used population counts to evaluate changes in \(V\).
+The experiment launched \(128\) blocks of \(128\) threads,
+one search replica per thread, with temperatures from
+0.05 to 1.40, exchange proposals every 2,500 steps, and periodic
+restarts. A reported Google Colab run on an NVIDIA Tesla T4
+found a 150-one \(17\times19\) matrix from random initialization
+in 6.60 seconds.
+
+\subsection{Exhaustive checks}
+We checked the dimensions and weight of each displayed matrix and
+enumerated all intersections of three row masks by bitwise
+conjunction. A separate implementation formed the column supports
+as sets of row indices, independently summed their sizes, and
+enumerated all triples of those sets. Table~\ref{tab:intersections}
+gives the resulting counts. Every intersection has size at most
+two.
+
+\begin{table}[htbp]
+\centering
+\begin{tabular}{@{}clrrrr@{}}
+\toprule
+Size & Supports intersected & 0 & 1 & 2 & \(\ge3\) \\
+\midrule
+\(16\times18\) & Rows    & 57  & 113 & 390 & 0 \\
+                 & Columns & 99  & 266 & 451 & 0 \\
+\(17\times19\) & Rows    & 57  & 196 & 427 & 0 \\
+                 & Columns & 105 & 376 & 488 & 0 \\
+\(19\times21\) & Rows    & 79  & 307 & 583 & 0 \\
+                 & Columns & 166 & 516 & 648 & 0 \\
+\bottomrule
+\end{tabular}
+\caption{Number of triples by size of the intersection of their
+supports.}
+\label{tab:intersections}
+\end{table}
+
+\subsection{Formal verification}
+In the Lean~4.19.0 development~\cite{lean}, the predicate
+\texttt{IsWitness} specifies the dimensions, weight, and avoidance
+property of a matrix encoded as a list of natural-number row masks.
+The checker selects distinct row positions and tests the
+intersection of their masks. The theorem \texttt{checkWitnessSound}
+proves that a successful check implies \texttt{IsWitness}.
+
+We checked the three matrices in Appendix~\ref{app:matrices} and the
+four other witnesses in Table~\ref{tab:benchmarks} by applying
+\texttt{checkWitnessSound} and reducing the resulting decision in
+the kernel with \texttt{decide}. To replay a check for a printed
+matrix, import \texttt{ZarankiewiczVerifier}, open the
+\texttt{Zarankiewicz} namespace, and form the list of row masks by
+prefixing each row string with \texttt{0b}. Set
+\texttt{maxRecDepth} to 20000 and \texttt{maxHeartbeats} to 0.
+The goal is
+\(\texttt{IsWitness}\ m\ n\ 3\ 3\ e\ \texttt{rows}\).
+The same proof also checks the six-one row extension in
+Proposition~\ref{prop:adjacent}. The lemma
+\nolinkurl{upper_17_19_of_column_deletions} verifies the arithmetic
+implication from the 143-one bound on each deleted matrix. Davies's
+published theorem supplies that hypothesis.
+
+\subsection*{Data and code availability}
+The accompanying repository contains the CPU solver, the Python
+row-mask verifier, the saved witness files, and the Lean
+development. The named certificate for the \(17\times19\)
+matrix is in \nolinkurl{lean_verify/ZarankiewiczWitnesses/Featured.lean}.
+The two other printed matrices can be checked directly from their
+rows using the same verifier. The additional witness files are
+\nolinkurl{z_13_19_3_3_e120.txt},
+\nolinkurl{z_14_19_3_3_e128.txt},
+\nolinkurl{z_14_20_3_3_e131.txt}, and
+\nolinkurl{z_16_19_3_3_e142.txt} in the \texttt{witnesses} directory.
+
+\subsection*{AI assistance}
+OpenAI Codex and Antigravity assisted with solver development,
+computational checks, literature comparison, and manuscript
+preparation.
+
+\clearpage
+\appendix
+\section{Explicit matrices}\label{app:matrices}
+
+The entries of each row are listed in column order.
+
+\begin{table}[!ht]
+\centering
+\small
+\begin{tabular}{@{}r@{\quad}l@{\quad}r@{}}
+\toprule
+Row & Entries & Ones \\
+\midrule
+\gridrow{1}{0001010001001101111}{9}
+\gridrow{2}{0010110111100001000}{8}
+\gridrow{3}{1100101101000101100}{9}
+\gridrow{4}{0101100011100110010}{9}
+\gridrow{5}{1100011010100000111}{9}
+\gridrow{6}{0111011010010101000}{9}
+\gridrow{7}{0110010100101110100}{9}
+\gridrow{8}{1011100000110100101}{9}
+\gridrow{9}{1111000100000011011}{9}
+\gridrow{10}{0101001101111000001}{9}
+\gridrow{11}{0010101110001100011}{9}
+\gridrow{12}{1000010111010110001}{9}
+\gridrow{13}{1000111000111011010}{10}
+\gridrow{14}{1001000110011000110}{8}
+\gridrow{15}{0011111001000010100}{8}
+\gridrow{16}{0100100010011011101}{9}
+\gridrow{17}{0001001110100011100}{8}
 \midrule
  & Total & 150 \\
 \bottomrule
 \end{tabular}
-\caption{The $17 \times 19$ witness for Theorem~\ref{thm:main}.}
+\caption{An extremal \(17\times19\) matrix.}
 \label{tab:witness1719}
 \end{table}
 
-\subsection{Independent enumeration}
-Our verifier checks every witness by two independent paths: (i) encoding each row as a bitmask and checking all $\binom{m}{3}$ row triples, and (ii) forming column support sets and checking all $\binom{n}{3}$ column triples. For Table~\ref{tab:witness1719}, both checks count $150$ ones with zero forbidden triples; Table~\ref{tab:inter1719} records the exact intersection-size distributions. Row weights are four $8$'s, twelve $9$'s, and one $10$; column weights are six $7$'s, nine $8$'s, and four $9$'s.
-
-\begin{table}[h]
+\begin{table}[!ht]
 \centering
-\begin{tabular}{l r r r r r}
+\small
+\begin{minipage}[t]{0.47\linewidth}
+\centering
+\begin{tabular}{@{}r@{\quad}l@{\quad}r@{}}
 \toprule
-Triple type & Size $0$ & Size $1$ & Size $2$ & Size $\ge 3$ & Total \\
+Row & Entries & Ones \\
 \midrule
-Rows    &  57 & 196 & 427 & 0 & 680 \\
-Columns & 105 & 376 & 488 & 0 & 969 \\
-\bottomrule
-\end{tabular}
-\caption{Triple intersection sizes for the $17 \times 19$ witness.}
-\label{tab:inter1719}
-\end{table}
-
-\begin{lstlisting}[language=Python]
-from itertools import combinations
-from pathlib import Path
-
-path = Path("witnesses/z_17_19_3_3_e150.txt")
-rows = [line.strip() for line in path.read_text().splitlines()
-        if line.strip() and not line.lstrip().startswith("#")]
-assert len(rows) == 17
-assert all(len(row) == 19 and set(row) <= {"0", "1"} for row in rows)
-columns = [{i for i, row in enumerate(rows) if row[j] == "1"} for j in range(19)]
-assert sum(map(len, columns)) == 150
-assert all(len(a & b & c) <= 2 for a, b, c in combinations(columns, 3))
-\end{lstlisting}
-
-\subsection{Lean 4 certificate}
-The accompanying Lean~4 development~\cite{Lean4} represents each row as a natural-number bitmask of width $19$. The predicate \texttt{IsWitness} asserts the row count, mask width, total weight, and $K_{3,3}$-avoidance via an inductive selection relation over strictly increasing row indices. A verified decision procedure reduces the concrete witness check to \texttt{true} by \texttt{decide}, and the lemma \texttt{Zarankiewicz.upper\_17\_19\_of\_column\_deletions} formalizes the column-deletion arithmetic from Davies's $17 \times 18$ bound.
-
-\section{Comparison with published constructions and adjacent exact cases}
-
-Exhaustive enumeration over all $2^{17} = 131{,}072$ candidate appended columns to Davies's $17 \times 18$ witness~\cite{DaviesArchive2026} (which has $441$ row triples already sharing two common ones) yields maximum appended weight $5$ (two columns of weight $5$, none of weight $\ge 6$), giving weight at most $148$. Likewise, deleting any row from Davies's two published $18 \times 19$ witnesses (minimum row weight $8$), or cropping any eligible larger witness in the pinned archive (including transpositions), gives weight at most $148$; cropping Davies's $24 \times 24$ circulant gives at most $144$.
-
-Columns $1, 3, 10, 12, 13, 18$ of Table~\ref{tab:witness1719} each have weight $7$. Deleting any one yields an extremal $17 \times 18$ matrix of weight $143$ with minimum column weight $7$, distinguishing it from Davies's published $17 \times 18$ witness (which has a column of weight $5$). Deleting column $1$ gives row-weight counts $(7^1, 8^8, 9^8)$, whereas deleting column $3$ gives $(7^2, 8^7, 9^7, 10^1)$.
-
-\begin{corollary}\label{cor:adjacent}
-There are at least three pairwise inequivalent extremal $17 \times 18$ matrices under independent row and column permutations. Moreover, appending the weight-$6$ row \texttt{1110000011001000000} to Table~\ref{tab:witness1719} yields an extremal $18 \times 19$ matrix of weight $156$ with minimum row weight $6$, distinct from both published $18 \times 19$ witnesses in~\cite{DaviesArchive2026}.
-\end{corollary}
-
-\section{Improved lower bounds and the off-by-two diagonal}\label{sec:gpu}
-
-Applying the same column-deletion inequality to Davies's exact near-square values $z(n-1, n; 3, 3)$~\cite{Davies2026} yields upper bounds along the off-by-two diagonal $z(n-2, n; 3, 3) \le \lfloor \frac{n}{n-1} z(n-2, n-1; 3, 3) \rfloor$ for $18 \le n \le 23$, while single-row deletion from $z(n-1, n; 3, 3)$ gives baseline lower bounds $\lceil \frac{n-2}{n-1} z(n-1, n; 3, 3) \rceil$.
-
-\subsection{CUDA parallel-tempering GPU search}
-To explore these nearby cases at scale, we implemented a CUDA bitmask solver (\texttt{solver\_gpu.cu}) targeting the objective
-\[
-V(A) = \sum_{1 \le i < j < k \le m} \binom{|R_i \cap R_j \cap R_k|}{3},
-\]
-which vanishes if and only if $A$ is $K_{3,3}$-free. Each matrix with $m, n \le 32$ is stored as $m$ \texttt{uint32\_t} row masks in thread-local registers. On an NVIDIA Tesla T4 GPU (Google Colab), we launch $16{,}384$ concurrent replicas ($128$ blocks $\times$ $128$ threads) arranged in geometric temperature ladders ($T \in [0.05, 1.40]$) with parallel-tempering replica exchanges every $2{,}500$ steps and periodic half-population restarts to escape local basins. Each swap move targets a $1$-entry participating in a forbidden $K_{3,3}$ submatrix ($90\%$ of moves) and evaluates incremental $\Delta V$ via \texttt{\_\_popc()} hardware intrinsics, selecting the best of four candidate $0$-entries to add. Every candidate reaching $V(A) = 0$ is independently re-verified on the CPU host before being saved and subsequently checked by both enumeration paths in \texttt{verify\_zarankiewicz.py}. As a sanity check, the GPU solver rediscovered a $17 \times 19$ witness of weight $150$ from random initialization in $6.60\text{ s}$.
-
-\begin{theorem}\label{thm:improved}
-The following improved lower bounds hold for $K_{3,3}$-free Zarankiewicz numbers (each certified by an explicit witness verified in Python and Lean~4.19.0):
-\begin{enumerate}
-    \item $z(13, 19; 3, 3) \ge 120$ \textup{(improving Saurabh's bound of $118$~\cite{Saurabh2026} by $+2$)},
-    \item $z(14, 19; 3, 3) \ge 128$ \textup{(improving Saurabh's bound of $126$~\cite{Saurabh2026} by $+2$)},
-    \item $z(14, 20; 3, 3) \ge 131$ \textup{(improving Saurabh's bound of $126$~\cite{Saurabh2026} by $+5$)},
-    \item $137 \le z(16, 18; 3, 3) \le 139$ \textup{(improving Saurabh's bound of $136$~\cite{Saurabh2026} by $+1$)},
-    \item $z(16, 19; 3, 3) \ge 142$ \textup{(improving Saurabh's bound of $136$~\cite{Saurabh2026} by $+6$)},
-    \item $177 \le z(19, 21; 3, 3) \le 179$ \textup{(improving the row-deletion bound of $176$ from~\cite{Davies2026} by $+1$)}.
-\end{enumerate}
-\end{theorem}
-
-\begin{proof}
-For (5), deleting row $2$ (weight $8$) of Table~\ref{tab:witness1719} preserves admissibility and leaves $150 - 8 = 142$ ones (deleting rows $14$, $15$, or $17$ gives the same weight). For (4) and (6), the upper bounds follow from column deletion applied to Davies's exact values $z(16, 17; 3, 3) = 132$ and $z(19, 20; 3, 3) = 171$:
-\[
-z(16, 18; 3, 3) \le \left\lfloor \frac{18 \cdot 132}{17} \right\rfloor = 139, \qquad
-z(19, 21; 3, 3) \le \left\lfloor \frac{21 \cdot 171}{20} \right\rfloor = 179.
-\]
-The lower bounds for (1)--(6) are certified by explicit $K_{3,3}$-free binary matrices in the accompanying repository (\texttt{witnesses/z\_13\_19\_3\_3.txt}, \texttt{z\_14\_19\_3\_3.txt}, \texttt{z\_14\_20\_3\_3.txt}, \texttt{z\_16\_18\_3\_3.txt}, \texttt{z\_16\_19\_3\_3\_e142.txt}, and \texttt{z\_19\_21\_3\_3.txt}), with the $16 \times 18$ and $19 \times 21$ witnesses printed in Tables~\ref{tab:witness1618}--\ref{tab:witness1921}. Every witness is verified both by independent row-bitmask and column-set enumeration in \texttt{verify\_zarankiewicz.py} and by pure kernel \texttt{decide} (with no \texttt{native\_decide} compiler-trust axioms) in \texttt{lean\_verify/ZarankiewiczWitnesses.lean} under Lean~4.19.0.
-\end{proof}
-
-Table~\ref{tab:saurabh} summarizes the six improvements alongside their Lean~4 theorem names and SHA-256 checksums, and Table~\ref{tab:diagonal} summarizes our verified GPU bounds across the off-by-two diagonal $18 \le n \le 23$.
-
-\begin{table}[h]
-\centering
-\begin{tabular}{c c c c l}
-\toprule
-$(m, n)$ & Prior LB & New LB (ours) & Gain & Lean~4 theorem / file \\
-\midrule
-$(13, 19)$ & 118~\cite{Saurabh2026} & \textbf{120} & $+2$ & \texttt{w\_13\_19\_valid} (\texttt{z\_13\_19\_3\_3.txt}) \\
-$(14, 19)$ & 126~\cite{Saurabh2026} & \textbf{128} & $+2$ & \texttt{w\_14\_19\_valid} (\texttt{z\_14\_19\_3\_3.txt}) \\
-$(14, 20)$ & 126~\cite{Saurabh2026} & \textbf{131} & $+5$ & \texttt{w\_14\_20\_valid} (\texttt{z\_14\_20\_3\_3.txt}) \\
-$(16, 18)$ & 136~\cite{Saurabh2026} & \textbf{137} & $+1$ & \texttt{w\_16\_18\_e137\_valid} (\texttt{z\_16\_18\_3\_3.txt}) \\
-$(16, 19)$ & 136~\cite{Saurabh2026} & \textbf{142} & $+6$ & \texttt{w\_16\_19\_valid} (\texttt{z\_16\_19\_3\_3\_e142.txt}) \\
-$(19, 21)$ & 176~\cite{Davies2026}  & \textbf{177} & $+1$ & \texttt{w\_19\_21\_e177\_valid} (\texttt{z\_19\_21\_3\_3.txt}) \\
-\bottomrule
-\end{tabular}
-\caption{Summary of the six improved $K_{3,3}$-free lower bounds, all formally verified in Lean~4.19.0.}
-\label{tab:saurabh}
-\end{table}
-
-\begin{table}[h]
-\centering
-\begin{tabular}{c c c c l}
-\toprule
-$(m, n)$ & Row-del.\ LB & Verified LB (ours) & Col-del.\ UB & Remarks \\
-\midrule
-$(16, 18)$ & 135 & \textbf{137} & 139 & Beats Saurabh~\cite{Saurabh2026} ($136$) by $+1$ \\
-$(17, 19)$ & 148 & \textbf{150} & 150 & \textbf{Exact} (Theorem~\ref{thm:main}) \\
-$(18, 20)$ & 162 & 162 & 164 & Verified witness (\texttt{z\_18\_20\_3\_3.txt}) \\
-$(19, 21)$ & 176 & \textbf{177} & 179 & Beats row-deletion LB by $+1$ \\
-$(20, 22)$ & 192 & 192 & 193 & Within $1$ of exact UB \\
-$(21, 23)$ & 207 & 207 & 210 & Verified witness (\texttt{z\_21\_23\_3\_3.txt}) \\
-\bottomrule
-\end{tabular}
-\caption{Verified bounds on the off-by-two diagonal $z(n-2, n; 3, 3)$ for $18 \le n \le 23$.}
-\label{tab:diagonal}
-\end{table}
-
-\begin{table}[h]
-\centering
-\begin{minipage}[t]{0.47\textwidth}
-\centering
-\footnotesize
-\begin{tabular}{r c r}
-\toprule
-Row & $16 \times 18$ witness (weight $137$) & Ones \\
-\midrule
- 1 & \texttt{100101011101100010} & 9 \\
- 2 & \texttt{001011010110000101} & 8 \\
- 3 & \texttt{110010110100010110} & 9 \\
- 4 & \texttt{110110001110011000} & 9 \\
- 5 & \texttt{110001101010000011} & 8 \\
- 6 & \texttt{011101101000110100} & 9 \\
- 7 & \texttt{011001010010111010} & 9 \\
- 8 & \texttt{101100000011010111} & 9 \\
- 9 & \texttt{110101010000001101} & 8 \\
-10 & \texttt{010100110111100001} & 9 \\
-11 & \texttt{000010001010110001} & 6 \\
-12 & \texttt{101000111001011001} & 9 \\
-13 & \texttt{100011100011101100} & 9 \\
-14 & \texttt{000100111010001110} & 8 \\
-15 & \texttt{001111100100001011} & 9 \\
-16 & \texttt{010010001001101111} & 9 \\
+\gridrow{1}{100101011101100010}{9}
+\gridrow{2}{001011010110000101}{8}
+\gridrow{3}{110010110100010110}{9}
+\gridrow{4}{110110001110011000}{9}
+\gridrow{5}{110001101010000011}{8}
+\gridrow{6}{011101101000110100}{9}
+\gridrow{7}{011001010010111010}{9}
+\gridrow{8}{101100000011010111}{9}
+\gridrow{9}{110101010000001101}{8}
+\gridrow{10}{010100110111100001}{9}
+\gridrow{11}{000010001010110001}{6}
+\gridrow{12}{101000111001011001}{9}
+\gridrow{13}{100011100011101100}{9}
+\gridrow{14}{000100111010001110}{8}
+\gridrow{15}{001111100100001011}{9}
+\gridrow{16}{010010001001101111}{9}
 \midrule
  & Total & 137 \\
 \bottomrule
 \end{tabular}
-\caption{Verified $16 \times 18$ witness ($137$ ones; row triples: $57, 113, 390, 0$; col triples: $99, 266, 451, 0$).}
+\caption{An extremal \(16\times18\) matrix.}
 \label{tab:witness1618}
-\end{minipage}
-\hfill
-\begin{minipage}[t]{0.49\textwidth}
+\end{minipage}\hfill
+\begin{minipage}[t]{0.47\linewidth}
 \centering
-\footnotesize
-\begin{tabular}{r c r}
+\begin{tabular}{@{}r@{\quad}l@{\quad}r@{}}
 \toprule
-Row & $19 \times 21$ witness (weight $177$) & Ones \\
+Row & Entries & Ones \\
 \midrule
- 1 & \texttt{000001000100110111101} & 9 \\
- 2 & \texttt{001011011110000100100} & 9 \\
- 3 & \texttt{110010110100010110000} & 9 \\
- 4 & \texttt{010110001110011001000} & 9 \\
- 5 & \texttt{110001101010000011110} & 10 \\
- 6 & \texttt{011101101001010100000} & 9 \\
- 7 & \texttt{011001010010111010000} & 9 \\
- 8 & \texttt{101010000011010010101} & 9 \\
- 9 & \texttt{101100010000011101110} & 10 \\
-10 & \texttt{000100110111110000110} & 10 \\
-11 & \texttt{001010101000110001011} & 9 \\
-12 & \texttt{100001001101011000011} & 9 \\
-13 & \texttt{100011100011101101000} & 10 \\
-14 & \texttt{101100011101100011000} & 10 \\
-15 & \texttt{001111100100001010010} & 9 \\
-16 & \texttt{010010001001101110110} & 10 \\
-17 & \texttt{000100111010001110001} & 9 \\
-18 & \texttt{111000000110100100011} & 9 \\
-19 & \texttt{011000100101001001101} & 9 \\
+\gridrow{1}{000001000100110111101}{9}
+\gridrow{2}{001011011110000100100}{9}
+\gridrow{3}{110010110100010110000}{9}
+\gridrow{4}{010110001110011001000}{9}
+\gridrow{5}{110001101010000011110}{10}
+\gridrow{6}{011101101001010100000}{9}
+\gridrow{7}{011001010010111010000}{9}
+\gridrow{8}{101010000011010010101}{9}
+\gridrow{9}{101100010000011101110}{10}
+\gridrow{10}{000100110111110000110}{10}
+\gridrow{11}{001010101000110001011}{9}
+\gridrow{12}{100001001101011000011}{9}
+\gridrow{13}{100011100011101101000}{10}
+\gridrow{14}{101100011101100011000}{10}
+\gridrow{15}{001111100100001010010}{9}
+\gridrow{16}{010010001001101110110}{10}
+\gridrow{17}{000100111010001110001}{9}
+\gridrow{18}{111000000110100100011}{9}
+\gridrow{19}{011000100101001001101}{9}
 \midrule
  & Total & 177 \\
 \bottomrule
 \end{tabular}
-\caption{Verified $19 \times 21$ witness ($177$ ones; row triples: $79, 307, 583, 0$; col triples: $166, 516, 648, 0$).}
+\caption{An extremal \(19\times21\) submatrix of Davies's \(22\times23\) witness.}
 \label{tab:witness1921}
 \end{minipage}
 \end{table}
 
-\section*{Data and code availability}
-All witness files (\texttt{witnesses/}), the CUDA GPU solver (\texttt{solver\_gpu.cu}), the Google Colab notebook (\texttt{zarankiewicz\_colab\_gpu.ipynb}), the Python verifier (\texttt{verify\_zarankiewicz.py}), and the Lean~4.19.0 formalization (\texttt{lean\_verify/ZarankiewiczWitnesses.lean}) are publicly available at \url{https://github.com/P-Srikanthan/zarankiewicz-k33}.
+\clearpage
+\begin{thebibliography}{10}
 
-\section*{AI assistance}
-AI coding assistants (OpenAI Codex and Antigravity) assisted with the CPU/CUDA solver implementations, computational checks, literature comparison, and manuscript preparation. All mathematical witnesses were independently verified by deterministic enumeration scripts.
+\bibitem{collins}
+A. F. Collins, A. W. N. Riasanovsky, J. C. Wallace, and S. P. Radziszowski,
+\emph{Zarankiewicz numbers and bipartite Ramsey numbers},
+Journal of Algorithms and Computation \textbf{47} (2016), no.~1,
+63--78. \href{https://arxiv.org/abs/1604.01257}{arXiv:1604.01257}.
 
-\begin{thebibliography}{6}
-\bibitem{Collins2016}
-A.~F. Collins, A.~W.~N. Riasanovsky, J.~C. Wallace, and S.~P. Radziszowski,
-\emph{Zarankiewicz Numbers and Bipartite Ramsey Numbers},
-Journal of Algorithms and Computation \textbf{47} (2016), no.~1, 63--78. arXiv:1604.01257.
+\bibitem{davies-preprint}
+J. Davies,
+\emph{Exact square and near-square Zarankiewicz numbers for
+\(K_{3,3}\) through order 23},
+2026. \href{https://hexagonmath.org/2611.01224v1}{Hexagon 2611.01224v1}.
 
-\bibitem{Tan2022}
-J.~Tan, \emph{An attack on Zarankiewicz's problem through SAT solving}, 2022. arXiv:2203.02283v2.
+\bibitem{davies-archive}
+J. Davies,
+\emph{Zarankiewicz numbers},
+proof and witness archive, 2026, revision \texttt{b33dcd2}.
+\href{https://github.com/jasondavies/zarankiewicz-numbers/tree/b33dcd207d62331adc02e1cb6ef0021094ebd40b}{Archive}.
+\href{https://github.com/jasondavies/zarankiewicz-numbers/blob/b33dcd207d62331adc02e1cb6ef0021094ebd40b/z18x19-k33/README.md#excluding-158}{Upper bound on \(z(17,19;3,3)\)}.
+\href{https://github.com/jasondavies/zarankiewicz-numbers/blob/b33dcd207d62331adc02e1cb6ef0021094ebd40b/z22x23-k33/witness-216.txt}{The \(22\times23\) witness}.
 
-\bibitem{Saurabh2026}
-A.~Saurabh, \emph{Five improved lower bounds for Zarankiewicz numbers $z(m, n; 3, 3)$}, 2026. arXiv:2608.26603.
+\bibitem{lean}
+L. de Moura and S. Ullrich,
+\emph{The Lean 4 theorem prover and programming language},
+in Automated Deduction---CADE 28, Lecture Notes in Computer Science
+\textbf{12699}, Springer (2021), 625--635.
+\href{https://doi.org/10.1007/978-3-030-79876-5_37}{doi:10.1007/978-3-030-79876-5\_37}.
 
-\bibitem{Davies2026}
-J.~Davies, \emph{Exact square and near-square Zarankiewicz numbers for $K_{3,3}$ through order $23$}, 2026. Hexagon 2611.01224v1.
+\bibitem{fedorenko}
+O. Fedorenko,
+\emph{The Zarankiewicz number \(z(13,19;3,3)\) equals 120:
+a certified proof}, 2026.
+\href{https://doi.org/10.5281/zenodo.23637633}{doi:10.5281/zenodo.23637633}.
 
-\bibitem{DaviesArchive2026}
-J.~Davies, \emph{Zarankiewicz numbers, proofs and witness archive}, 2026, revision \texttt{b33dcd2}. Pinned archive.
+\bibitem{iordanis}
+S. Iordanis,
+\emph{The Zarankiewicz numbers \(z(15,19;3,3)=136\) and
+\(z(14,19;3,3)=128\), with an independent proof of
+\(z(13,19;3,3)=120\)}, 2026.
+\href{https://aixiv.online/abs/2612.04034}{aiXiv:2612.04034}.
 
-\bibitem{Lean4}
-L.~de~Moura and S.~Ullrich, \emph{The Lean 4 Theorem Prover and Programming Language},
-in Automated Deduction--CADE 28, Lecture Notes in Computer Science \textbf{12699}, Springer (2021), 625--635.
+\bibitem{ideosphere}
+Machina Mathematica,
+\emph{Twenty-two improved lower bounds for the Zarankiewicz numbers
+\(z(m,n;3,3)\)}, Ideosphere, 2026.
+\href{https://ideosphere.ai/papers/zarankiewicz}{Research record}.
+
+\bibitem{saurabh}
+A. Saurabh,
+\emph{Five improved lower bounds for Zarankiewicz numbers
+\(z(m,n;3,3)\)}, 2026.
+\href{https://arxiv.org/abs/2608.26603}{arXiv:2608.26603}.
+
+\bibitem{tan}
+J. Tan,
+\emph{An attack on Zarankiewicz's problem through SAT solving},
+2022. \href{https://arxiv.org/abs/2203.02283v2}{arXiv:2203.02283v2}.
+
+\bibitem{wei}
+J. Wei,
+\emph{The Zarankiewicz numbers \(z(16,17;3,3)=132\) and
+\(z(16,18;3,3)=137\), and the bound \(z(16,19;3,3)\le143\)},
+2026. \href{https://doi.org/10.5281/zenodo.24553293}{doi:10.5281/zenodo.24553293}.
+
 \end{thebibliography}
 
 \end{document}
